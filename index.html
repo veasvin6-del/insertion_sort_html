@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Insertion Sort — Group 5</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#080c14; --bg2:#0d1220;
+  --glass:rgba(255,255,255,.04); --glass2:rgba(255,255,255,.07);
+  --border:rgba(255,255,255,.08); --border2:rgba(255,255,255,.14);
+  --text:#f0f4ff; --muted:#6b7a99; --muted2:#8e9cbf;
+  --blue:#3d8ef8; --blue-g:rgba(61,142,248,.25);
+  --orange:#ff7040; --orange-g:rgba(255,112,64,.25);
+  --green:#28d98c; --green-g:rgba(40,217,140,.2);
+  --red:#ff4d6d;   --red-g:rgba(255,77,109,.2);
+  --yellow:#ffcc00;--yellow-g:rgba(255,204,0,.2);
+  --teal:#00d4ff;  --purple:#a855f7;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column;user-select:none;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(61,142,248,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(61,142,248,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+
+/* SLIDE ENGINE */
+.deck{flex:1;position:relative;overflow:hidden;}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px 56px;opacity:0;pointer-events:none;transform:translateX(60px) scale(.97);transition:opacity .45s cubic-bezier(.4,0,.2,1),transform .45s cubic-bezier(.4,0,.2,1);z-index:1;}
+.slide.active{opacity:1;pointer-events:all;transform:translateX(0) scale(1);}
+.slide.exit-l{opacity:0;transform:translateX(-60px) scale(.97);}
+
+/* SHARED */
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;letter-spacing:4px;text-transform:uppercase;color:var(--blue);display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.eyebrow::before,.eyebrow::after{content:'';display:block;width:28px;height:1px;background:var(--blue);opacity:.5;}
+.slide-title{font-family:'Syne',sans-serif;font-size:clamp(24px,3.2vw,42px);font-weight:800;line-height:1.05;text-align:center;margin-bottom:22px;letter-spacing:-.5px;}
+.slide-title .acc{color:var(--orange);} .slide-title .blu{color:var(--blue);} .slide-title .grn{color:var(--green);}
+.glass-card{background:var(--glass);border:1px solid var(--border);border-radius:16px;backdrop-filter:blur(12px);padding:18px 22px;}
+.tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;padding:4px 12px;border-radius:20px;border:1px solid;}
+.tag-blue{color:var(--blue);border-color:rgba(61,142,248,.4);background:rgba(61,142,248,.08);}
+.tag-teal{color:var(--teal);border-color:rgba(0,212,255,.4);background:rgba(0,212,255,.08);}
+
+/* CODE COLORS */
+.kw{color:#c678dd;} .fn{color:#61afef;} .cm{color:#3d4f6b;font-style:italic;} .str{color:#98c379;} .num{color:var(--orange);} .op{color:var(--teal);}
+
+/* NAV */
+.nav{background:rgba(8,12,20,.95);border-top:1px solid var(--border);backdrop-filter:blur(20px);display:flex;justify-content:space-between;align-items:center;padding:10px 28px;z-index:100;position:relative;}
+.nav-btn{background:var(--glass2);border:1px solid var(--border);color:var(--text);padding:8px 22px;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;}
+.nav-btn:hover:not(:disabled){background:rgba(61,142,248,.15);border-color:rgba(61,142,248,.4);}
+.nav-btn:disabled{opacity:.25;cursor:default;}
+.nav-center{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.dots{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:400px;}
+.ndot{width:6px;height:6px;border-radius:50%;background:var(--border);cursor:pointer;transition:all .3s;}
+.ndot.on{background:var(--blue);transform:scale(1.5);box-shadow:0 0 6px var(--blue-g);}
+.slide-lbl{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;}
+
+/* ── ANIMATION SHARED ── */
+.anim-section{background:#06090f;border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;}
+.anim-title-bar{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:2px;}
+.anim-stage{display:flex;align-items:flex-end;justify-content:flex-start;min-height:80px;gap:6px;flex-wrap:wrap;padding:4px 2px;}
+.anim-explain{background:rgba(255,255,255,.03);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--muted2);line-height:1.5;min-height:38px;transition:border-color .3s;}
+.anim-controls{display:flex;gap:7px;align-items:center;flex-wrap:wrap;}
+.abtn{padding:6px 14px;border:none;border-radius:7px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;}
+.abtn:hover{filter:brightness(1.15);} .abtn:active{transform:scale(.95);}
+.abtn-play{background:var(--blue);color:#fff;}
+.abtn-pause{background:rgba(255,204,0,.15);color:var(--yellow);border:1px solid rgba(255,204,0,.3);}
+.abtn-next{background:var(--glass2);color:var(--text);border:1px solid var(--border);}
+.abtn-reset{background:rgba(255,77,109,.12);color:var(--red);border:1px solid rgba(255,77,109,.3);}
+.step-lbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);}
+.prog-bar{width:100%;height:2px;background:var(--border);border-radius:2px;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--teal));border-radius:2px;transition:width .3s;}
+
+/* Array cells */
+.acell{width:52px;height:52px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:18px;font-weight:800;transition:all .35s cubic-bezier(.4,0,.2,1);position:relative;}
+.ac-def{background:var(--glass2);color:var(--text);border:2px solid var(--border);}
+.ac-key{background:var(--yellow);color:#000;transform:translateY(-10px);box-shadow:0 8px 20px var(--yellow-g);}
+.ac-cmp{background:rgba(255,77,109,.25);color:var(--red);border:2px solid var(--red);box-shadow:0 4px 14px var(--red-g);}
+.ac-sft{background:rgba(255,112,64,.2);color:var(--orange);border:2px solid rgba(255,112,64,.4);}
+.ac-ins{background:rgba(61,142,248,.25);color:var(--blue);border:2px solid var(--blue);transform:translateY(-6px);box-shadow:0 6px 18px var(--blue-g);}
+.ac-srt{background:rgba(40,217,140,.15);color:var(--green);border:2px solid rgba(40,217,140,.3);}
+.ac-new{background:rgba(168,85,247,.25);color:var(--purple);border:2px solid var(--purple);transform:translateY(-10px);box-shadow:0 8px 20px rgba(168,85,247,.3);}
+.ac-del{background:rgba(255,77,109,.15);color:var(--red);border:2px solid rgba(255,77,109,.4);opacity:.5;transform:scale(.85);}
+.cell-wrap2{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.cell-idx{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);}
+.cell-label{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:700;padding:2px 5px;border-radius:3px;min-height:14px;}
+
+/* LL Node styles */
+.ll-node{display:flex;align-items:center;gap:0;}
+.ll-box{width:54px;height:48px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:17px;font-weight:800;transition:all .35s cubic-bezier(.4,0,.2,1);}
+.ll-arrow{font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--muted);margin:0 2px;transition:color .3s;}
+.ll-null{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);padding:0 6px;}
+.ln-def{background:var(--glass2);color:var(--text);border:2px solid var(--border);}
+.ln-new{background:rgba(168,85,247,.25);color:var(--purple);border:2px solid var(--purple);transform:translateY(-8px);box-shadow:0 6px 18px rgba(168,85,247,.3);}
+.ln-del{background:rgba(255,77,109,.15);color:var(--red);border:2px solid rgba(255,77,109,.3);opacity:.45;transform:scale(.85);}
+.ln-srt{background:rgba(40,217,140,.15);color:var(--green);border:2px solid rgba(40,217,140,.3);}
+.ln-cmp{background:rgba(255,77,109,.25);color:var(--red);border:2px solid var(--red);}
+.ln-key{background:var(--yellow);color:#000;transform:translateY(-8px);box-shadow:0 6px 16px var(--yellow-g);}
+
+/* ═══════════ SLIDE 1 – HERO ═══════════ */
+#s1{padding:0;}
+.hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 75% 30%,rgba(61,142,248,.15) 0%,transparent 70%),radial-gradient(ellipse 40% 60% at 20% 70%,rgba(255,112,64,.1) 0%,transparent 60%);}
+.hero-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;}
+.hero-label{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:5px;color:var(--muted);text-transform:uppercase;margin-bottom:20px;}
+.hero-title{font-family:'Syne',sans-serif;font-size:clamp(52px,8vw,96px);font-weight:800;line-height:.9;letter-spacing:-3px;margin-bottom:16px;}
+.hero-title .l1{display:block;color:var(--text);}
+.hero-title .l2{display:block;background:linear-gradient(135deg,var(--orange),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.hero-sub{font-size:15px;color:var(--muted2);margin-bottom:28px;line-height:1.6;}
+.hero-pills{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:30px;}
+.hero-pill{font-family:'JetBrains Mono',monospace;font-size:10px;padding:5px 14px;border-radius:20px;border:1px solid var(--border2);color:var(--muted2);background:var(--glass);}
+.hero-pill.hi{border-color:rgba(61,142,248,.5);color:var(--blue);background:rgba(61,142,248,.08);}
+.hero-badge{display:flex;align-items:center;gap:10px;background:var(--glass);border:1px solid var(--border);border-radius:40px;padding:10px 20px;}
+.hb-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(1.2)}}
+
+/* ═══════════ SLIDE 2 – LO ═══════════ */
+.lo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:840px;}
+.lo-card{background:var(--glass);border:1px solid var(--border);border-radius:16px;padding:16px 20px;display:flex;align-items:flex-start;gap:14px;}
+.lo-num{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;line-height:1;min-width:30px;}
+.lo-card:nth-child(1) .lo-num{color:var(--blue);} .lo-card:nth-child(2) .lo-num{color:var(--orange);}
+.lo-card:nth-child(3) .lo-num{color:var(--teal);} .lo-card:nth-child(4) .lo-num{color:var(--green);}
+.lo-card.lo-full{grid-column:1/-1;} .lo-card.lo-full .lo-num{color:var(--yellow);}
+.lo-text{font-size:13px;line-height:1.6;color:var(--muted2);}
+.lo-text strong{color:var(--text);}
+
+/* ═══════════ SLIDE 3 – SORTING ═══════════ */
+.s3-layout{display:flex;gap:20px;width:100%;max-width:940px;align-items:stretch;}
+.s3-left{flex:0 0 300px;display:flex;flex-direction:column;gap:12px;}
+.s3-right{flex:1;display:flex;flex-direction:column;gap:12px;}
+.sort-visual{background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:8px;}
+.sort-arr{display:flex;gap:5px;align-items:flex-end;}
+.sort-bar-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.sort-bar{width:32px;border-radius:5px 5px 0 0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:#fff;}
+.why-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.why-card{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;}
+.why-icon{font-size:20px;margin-bottom:5px;}
+.why-title{font-size:11px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.why-desc{font-size:10px;color:var(--muted);line-height:1.5;}
+.algo-chips{display:flex;flex-wrap:wrap;gap:7px;}
+.algo-chip{font-family:'JetBrains Mono',monospace;font-size:9px;padding:5px 12px;border-radius:7px;border:1px solid var(--border);color:var(--muted);background:var(--glass);}
+.algo-chip.ours{border-color:rgba(255,112,64,.5);color:var(--orange);background:rgba(255,112,64,.08);font-weight:700;}
+
+/* ═══════════ SLIDE 4 – ANALOGY ═══════════ */
+.idea-layout{display:flex;gap:22px;width:100%;max-width:940px;align-items:flex-start;}
+.idea-left{flex:1;}
+.idea-right{flex:0 0 290px;}
+.card-row{display:flex;gap:6px;margin-bottom:4px;}
+.play-card{width:44px;height:58px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:18px;font-weight:800;border:2px solid transparent;}
+.pc-u{background:var(--glass);border-color:var(--border);color:var(--muted);}
+.pc-k{background:var(--yellow);color:#000;border-color:var(--yellow);box-shadow:0 0 14px var(--yellow-g);transform:translateY(-7px);}
+.pc-s{background:rgba(40,217,140,.15);border-color:var(--green);color:var(--green);}
+.step-flow{display:flex;flex-direction:column;gap:9px;}
+.step-item{display:flex;gap:11px;align-items:flex-start;background:var(--glass);border:1px solid var(--border);border-radius:11px;padding:12px 15px;}
+.step-num{width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;flex-shrink:0;}
+.step-text{font-size:12.5px;color:var(--muted2);line-height:1.55;} .step-text strong{color:var(--text);}
+
+/* ═══════════ SLIDE 5 – PSEUDO ═══════════ */
+.pseudo-layout{display:flex;gap:20px;width:100%;max-width:940px;align-items:flex-start;}
+.pseudo-left{flex:0 0 390px;}
+.pseudo-right{flex:1;display:flex;flex-direction:column;gap:11px;}
+.pseudo-block{background:#06090f;border:1px solid var(--border);border-radius:14px;padding:20px 22px;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:2;color:#7a8ba8;}
+.pk{color:var(--purple);} .pkw{color:var(--blue);} .pcm{color:#3d4f6b;font-style:italic;} .pv{color:var(--orange);} .pn{color:var(--green);}
+.info-card{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+.info-card h4{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;margin-bottom:8px;}
+.info-card p,.info-card li{font-size:12px;color:var(--muted2);line-height:1.65;}
+.info-card ul{padding-left:14px;}
+
+/* ═══════════ SLIDE 6 – ANIMATION (IS) ═══════════ */
+#s6{padding:14px 36px 8px;justify-content:flex-start;}
+.is-wrap{display:flex;gap:16px;width:100%;max-width:1040px;flex:1;}
+.is-main{flex:1;display:flex;flex-direction:column;align-items:center;}
+.is-side{flex:0 0 200px;display:flex;flex-direction:column;gap:10px;}
+.legend-row{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-bottom:6px;}
+.leg{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);}
+.leg-dot{width:9px;height:9px;border-radius:3px;}
+.arr-stage{display:flex;align-items:flex-end;justify-content:center;min-height:100px;width:100%;margin-bottom:6px;}
+.cell-wrap{display:flex;flex-direction:column;align-items:center;}
+.ptr-area{height:20px;display:flex;align-items:center;justify-content:center;margin-bottom:3px;}
+.ptr-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:700;padding:2px 6px;border-radius:3px;}
+.ptr-k{background:var(--yellow);color:#000;} .ptr-j{background:var(--red);color:#fff;}
+.cidx{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);margin-top:4px;}
+.is-explain{background:var(--glass);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:8px;padding:8px 14px;font-size:12px;line-height:1.5;text-align:center;min-height:40px;width:100%;max-width:520px;margin-bottom:7px;transition:border-color .3s;color:var(--muted2);}
+.is-ctrl{display:flex;gap:7px;align-items:center;margin-bottom:7px;}
+.pseudo-mini{background:#06090f;border:1px solid var(--border);border-radius:10px;padding:10px 13px;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.9;color:var(--muted);width:100%;max-width:520px;}
+.pline{display:block;padding:1px 5px;border-radius:3px;transition:all .25s;}
+.pline.hl{background:rgba(61,142,248,.15);color:var(--blue);}
+.var-panel{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:13px 15px;}
+.vp-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-bottom:9px;}
+.var-row{display:flex;justify-content:space-between;margin-bottom:7px;}
+.var-name{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;}
+.var-val{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;}
+.vn-i{color:var(--blue);}.vv-i{color:var(--blue);}
+.vn-j{color:var(--red);}.vv-j{color:var(--red);}
+.vn-k{color:var(--yellow);}.vv-k{color:var(--yellow);}
+.cx-mini{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:13px 15px;}
+.cx-lbl2{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:3px;margin-bottom:9px;}
+.cx-row{display:flex;justify-content:space-between;margin-bottom:5px;font-size:11px;}
+.cx-case{color:var(--muted);}
+.cx-val{font-family:'JetBrains Mono',monospace;font-weight:700;}
+.cx-b .cx-val{color:var(--green);} .cx-a .cx-val{color:var(--yellow);}
+.cx-w .cx-val{color:var(--red);}   .cx-s .cx-val{color:var(--teal);}
+@keyframes shimmer{0%,100%{opacity:1}50%{opacity:.45}}
+.all-done{animation:shimmer 1.5s infinite;color:var(--green) !important;border-left-color:var(--green) !important;}
+
+/* ═══════════ SLIDE 7,8 – COMPLEXITY ═══════════ */
+.cx-layout{display:flex;gap:20px;width:100%;max-width:940px;align-items:flex-start;}
+.cx-left{flex:1;display:flex;flex-direction:column;gap:13px;}
+.cx-right{flex:0 0 270px;display:flex;flex-direction:column;gap:11px;}
+.cx-hero{border-radius:16px;padding:24px;text-align:center;}
+.cx-hero-lbl{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:3px;margin-bottom:7px;}
+.cx-hero-val{font-family:'Syne',sans-serif;font-size:52px;font-weight:800;line-height:1;margin-bottom:5px;}
+.cx-hero-desc{font-size:12px;color:var(--muted2);}
+.trace-card{background:var(--glass);border:1px solid var(--border);border-radius:13px;padding:14px 17px;}
+.trace-card h4{font-size:11px;font-weight:600;color:var(--text);margin-bottom:10px;font-family:'JetBrains Mono',monospace;}
+.trace-row{display:flex;gap:9px;margin-bottom:8px;align-items:center;}
+.trace-arr{display:flex;gap:4px;}
+.trace-cell{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;}
+.tc-s{background:rgba(40,217,140,.15);color:var(--green);border:1px solid rgba(40,217,140,.3);}
+.tc-k{background:var(--yellow);color:#000;}
+.tc-d{background:var(--glass2);color:var(--muted2);border:1px solid var(--border);}
+.tc-r{background:rgba(255,77,109,.15);color:var(--red);border:1px solid rgba(255,77,109,.3);}
+.trace-note{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);}
+.math-card{background:#06090f;border:1px solid var(--border);border-radius:13px;padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:2;color:var(--muted);}
+.math-card .mh{font-weight:700;} .math-card .mb{color:var(--blue);}
+
+/* ═══════════ SLIDE 9 – CODE ═══════════ */
+.code-layout{display:flex;gap:18px;width:100%;max-width:980px;align-items:flex-start;}
+.code-left{flex:0 0 250px;display:flex;flex-direction:column;gap:11px;}
+.code-right{flex:1;}
+.code-block{background:#06090f;border:1px solid var(--border);border-radius:13px;padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.9;color:#7a8ba8;overflow:auto;height:100%;}
+.when-card{background:var(--glass);border:1px solid var(--border);border-radius:13px;padding:14px 16px;}
+.when-card h4{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--orange);letter-spacing:2px;margin-bottom:9px;}
+.when-item{display:flex;gap:7px;margin-bottom:6px;font-size:12px;color:var(--muted2);align-items:center;}
+.cx-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.cx-box{background:var(--glass);border:1px solid var(--border);border-radius:9px;padding:10px;text-align:center;}
+.cx-box-lbl{font-size:9px;color:var(--muted);margin-bottom:3px;}
+.cx-box-val{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;}
+
+/* ═══════════ SLIDE 10 – TABLE ═══════════ */
+#s10{padding:12px 36px 8px;justify-content:flex-start;}
+.tbl-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;text-align:center;margin:4px 0 10px;}
+.tbl-title span{color:var(--orange);}
+.table-wrap{width:100%;max-width:1000px;overflow:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead tr:first-child{background:rgba(61,142,248,.2);}
+thead tr:nth-child(2){background:rgba(61,142,248,.12);}
+thead th{padding:9px 11px;text-align:center;font-weight:700;font-size:10.5px;color:var(--text);border:1px solid var(--border);letter-spacing:.3px;}
+tbody td{padding:8px 11px;text-align:center;border:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10.5px;}
+tbody tr:hover{background:var(--glass);}
+tbody tr.hl-row td{background:rgba(61,142,248,.08);}
+.a-name{text-align:left !important;font-family:'DM Sans',sans-serif !important;font-size:12px !important;font-weight:600 !important;}
+.hl-row .a-name{color:var(--blue);}
+.tc-g{color:var(--green);font-weight:700;} .tc-y{color:var(--yellow);font-weight:700;}
+.tc-r{color:var(--red);font-weight:700;}   .tc-t{color:var(--teal);font-weight:700;}
+.stable-y{color:var(--green);} .stable-n{color:var(--red);}
+.tbl-notes{display:flex;gap:9px;margin-top:9px;}
+.tbl-note{flex:1;background:var(--glass);border:1px solid var(--border);border-radius:9px;padding:9px 12px;font-size:11px;color:var(--muted2);line-height:1.6;}
+.tbl-note strong{color:var(--blue);} .tbl-note.t strong{color:var(--teal);}
+
+/* ═══════════ SLIDES 11,12 – ARRAY/LL ANIM ═══════════ */
+#s11,#s12{padding:10px 28px 6px;justify-content:flex-start;}
+.oa-header{display:flex;align-items:center;gap:10px;margin-bottom:9px;width:100%;max-width:1060px;}
+.oa-badge{font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;letter-spacing:2px;padding:4px 12px;border-radius:16px;}
+.oa-badge-arr{background:rgba(61,142,248,.15);color:var(--blue);border:1px solid rgba(61,142,248,.3);}
+.oa-badge-ll{background:rgba(0,212,255,.1);color:var(--teal);border:1px solid rgba(0,212,255,.3);}
+.oa-layout{display:flex;gap:14px;width:100%;max-width:1060px;flex:1;min-height:0;}
+.oa-left{flex:0 0 300px;display:flex;flex-direction:column;min-height:0;}
+.oa-code{flex:1;background:#06090f;border:1px solid var(--border);border-radius:12px;padding:13px 15px;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:1.85;color:#7a8ba8;overflow:auto;}
+.oa-right{flex:1;display:flex;flex-direction:column;gap:10px;}
+
+/* Op tab buttons */
+.op-tabs{display:flex;gap:6px;margin-bottom:9px;}
+.op-tab{padding:6px 14px;border:1px solid var(--border);border-radius:7px;background:var(--glass);color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:1px;}
+.op-tab.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+.op-tab-ll.active{background:var(--teal);border-color:var(--teal);color:#000;}
+
+/* Method quick ref */
+.method-ref{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:13px 15px;}
+.method-ref h4{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:9px;}
+.mref-item{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;}
+.mref-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.mref-name{font-size:11px;font-weight:600;color:var(--text);}
+.mref-desc{font-size:10px;color:var(--muted);margin-top:1px;}
+.output-card2{background:#06090f;border:1px solid var(--border);border-radius:12px;padding:13px 15px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--muted);line-height:1.85;}
+.output-card2 h4{color:var(--green);font-size:8px;letter-spacing:2px;margin-bottom:7px;}
+.o-line{color:var(--green);}
+
+/* ═══════════ SLIDE 13 – SIDE BY SIDE ═══════════ */
+#s13{padding:10px 24px 6px;justify-content:flex-start;}
+.sb-header{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;text-align:center;margin:3px 0 9px;width:100%;max-width:1060px;}
+.sb-layout{display:flex;gap:10px;width:100%;max-width:1060px;flex:1;min-height:0;}
+.sb-col{flex:1;display:flex;flex-direction:column;min-height:0;}
+.sb-col-header{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.sb-code{flex:1;background:#06090f;border:1px solid var(--border);border-radius:12px;padding:13px 15px;font-family:'JetBrains Mono',monospace;font-size:9.5px;line-height:1.85;color:#7a8ba8;overflow:auto;}
+.sb-side{flex:0 0 158px;display:flex;flex-direction:column;gap:8px;}
+.diff-card{background:var(--glass);border:1px solid var(--border);border-radius:11px;padding:11px 13px;}
+.diff-card h4{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:8px;}
+.diff-item{display:flex;gap:6px;margin-bottom:5px;font-size:10.5px;color:var(--muted2);}
+
+/* ═══════════ SLIDE 14 – PROPERTIES ═══════════ */
+.props-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px;width:100%;max-width:900px;}
+.prop-card{background:var(--glass);border:1px solid var(--border);border-radius:16px;padding:22px 18px;text-align:center;transition:transform .2s;}
+.prop-card:hover{transform:translateY(-4px);}
+.prop-icon{font-size:28px;margin-bottom:8px;}
+.prop-name{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;margin-bottom:5px;}
+.prop-desc{font-size:11.5px;color:var(--muted2);line-height:1.6;}
+.prop-card:nth-child(1){border-color:rgba(40,217,140,.3);}  .prop-card:nth-child(1) .prop-name{color:var(--green);}
+.prop-card:nth-child(2){border-color:rgba(61,142,248,.3);}  .prop-card:nth-child(2) .prop-name{color:var(--blue);}
+.prop-card:nth-child(3){border-color:rgba(255,112,64,.3);}  .prop-card:nth-child(3) .prop-name{color:var(--orange);}
+.prop-card:nth-child(4){border-color:rgba(255,204,0,.3);}   .prop-card:nth-child(4) .prop-name{color:var(--yellow);}
+.prop-card:nth-child(5){border-color:rgba(0,212,255,.3);}   .prop-card:nth-child(5) .prop-name{color:var(--teal);}
+.prop-card:nth-child(6){border-color:rgba(168,85,247,.3);}  .prop-card:nth-child(6) .prop-name{color:var(--purple);}
+
+/* ═══════════ SLIDE 15 – Q&A ═══════════ */
+#s15{background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(61,142,248,.07),transparent);}
+.sum-content{display:flex;flex-direction:column;align-items:center;gap:20px;max-width:840px;width:100%;}
+.sum-title{font-family:'Syne',sans-serif;font-size:44px;font-weight:800;text-align:center;letter-spacing:-1px;}
+.sum-title .g{background:linear-gradient(135deg,var(--blue),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.sum-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;}
+.sum-card{background:var(--glass);border:1px solid var(--border);border-radius:13px;padding:14px;text-align:center;}
+.sum-val{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;margin-bottom:3px;}
+.sum-lbl{font-size:10px;color:var(--muted);}
+.qa-box{background:var(--glass);border:1px solid var(--border);border-radius:16px;padding:20px 26px;text-align:center;width:100%;}
+.qa-big{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;margin-bottom:6px;}
+.qa-box p{font-size:13px;color:var(--muted2);}
+.team-row{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;}
+.team-chip{font-family:'JetBrains Mono',monospace;font-size:10px;padding:5px 13px;border-radius:20px;background:var(--glass2);border:1px solid var(--border);color:var(--muted2);}
+
+.code-block {
+    background: #111;
+    color: #eee;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: left;
+}
+
+pre {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.sb-code {
+  display: block;
+  white-space: pre;
+}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- ════════════ SLIDE 1 – HERO ════════════ -->
+<div class="slide active" id="s1">
+  <div class="hero-bg"></div>
+  <div class="hero-content">
+    <div class="hero-label">Ruyal Univercity Phnom Penh</div>
+    <div class="hero-title"><span class="l1">PBL · Sorting Algorithms</span><span class="l2">C++</span></div>
+    <p class="hero-sub">Telecommunication and Electronics Engineering</p>
+    <div class="hero-pills">
+      <div class="hero-pill hi">① Learning Outcomes</div>
+      <div class="hero-pill">② Concept of Sorting</div>
+      <div class="hero-pill hi">③ Visual Animations × 3</div>
+      <div class="hero-pill">④ Pseudocode</div>
+      <div class="hero-pill">⑤ Complexity</div>
+      <div class="hero-pill">⑥ C++ Code</div>
+      <div class="hero-pill">⑦ Big-O Comparison</div>
+      <div class="hero-pill">⑧ Summary & Q&A</div>
+    </div>
+    <div class="hero-badge"><div class="hb-dot"></div><span style="font-size:13px;color:var(--muted2);"><strong style="color:var(--text)">Taught by: </strong> CHHOEUM VANTHA</div>
+        <div class="hero-badge"><div class="hb-dot"></div><span style="font-size:13px;color:var(--muted2);"><strong style="color:var(--text)">Member Of: </strong> - VEAS VIN</div>
+        <div class="hero-badge"><div class="hb-dot"></div><span style="font-size:13px;color:var(--muted2);"><strong style="color:var(--text)">Member Of: </strong> - HOK KIMCHUNG</div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 2 – LO ════════════ -->
+<div class="slide" id="s2">
+  <div class="eyebrow">Learning Outcomes</div>
+  <div class="slide-title">After This Lesson You Will <span class="acc">Be Able To</span></div>
+  <div class="lo-grid">
+    <div class="lo-card"><div class="lo-num">01</div><div><div style="font-size:13px;font-weight:600;margin-bottom:3px;">Understand Insertion Sort</div><div class="lo-text">Know <strong>what</strong> it is, <strong>how</strong> it works, and <strong>when</strong> to use it</div></div></div>
+    <div class="lo-card"><div class="lo-num">02</div><div><div style="font-size:13px;font-weight:600;margin-bottom:3px;">Explain Step by Step</div><div class="lo-text">Trace the algorithm using the <strong>card-hand analogy</strong></div></div></div>
+    <div class="lo-card"><div class="lo-num">03</div><div><div style="font-size:13px;font-weight:600;margin-bottom:3px;">Analyze Time Complexity</div><div class="lo-text">Compute Big-O for <strong>best, average, worst</strong> cases</div></div></div>
+    <div class="lo-card"><div class="lo-num">04</div><div><div style="font-size:13px;font-weight:600;margin-bottom:3px;">Implement in C++</div><div class="lo-text">Code using <strong>Array class</strong> and <strong>Linked List</strong> with all methods</div></div></div>
+    <div class="lo-card lo-full"><div class="lo-num">05</div><div><div style="font-size:13px;font-weight:600;margin-bottom:3px;">Compare Sorting Algorithms</div><div class="lo-text">Benchmark Insertion Sort vs Bubble, Quick, Merge, Heap, Shell — understanding <strong>time, space, stability trade-offs</strong></div></div></div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 3 – SORTING ════════════ -->
+<div class="slide" id="s3">
+  <div class="eyebrow">Concept of Sorting</div>
+  <div class="slide-title">What is <span class="acc">Sorting</span>?</div>
+  <div class="s3-layout">
+    <div class="s3-left">
+      <div class="glass-card" style="font-size:13px;color:var(--muted2);line-height:1.7;"><strong style="color:var(--text)">Sorting</strong> means arranging data in a defined order — typically <strong style="color:var(--text)">ascending</strong> or <strong style="color:var(--text)">descending</strong>. It is one of the most fundamental operations in computer science.</div>
+      <div class="sort-visual">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;">BEFORE</div>
+        <div class="sort-arr">
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:50px;background:rgba(61,142,248,.5);">5</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:82px;background:rgba(61,142,248,.5);">8</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:30px;background:rgba(61,142,248,.5);">3</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:72px;background:rgba(61,142,248,.5);">7</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:20px;background:rgba(61,142,248,.5);">2</div></div>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;">AFTER ↓</div>
+        <div class="sort-arr">
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:20px;background:rgba(40,217,140,.6);">2</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:30px;background:rgba(40,217,140,.6);">3</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:50px;background:rgba(40,217,140,.6);">5</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:72px;background:rgba(40,217,140,.6);">7</div></div>
+          <div class="sort-bar-wrap"><div class="sort-bar" style="height:82px;background:rgba(40,217,140,.6);">8</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="s3-right">
+      <div class="why-grid">
+        <div class="why-card"><div class="why-icon">🔍</div><div class="why-title">Faster Search</div><div class="why-desc">Binary search needs sorted data — O(log n)</div></div>
+        <div class="why-card"><div class="why-icon">🗄️</div><div class="why-title">Organization</div><div class="why-desc">Databases index sorted data for queries</div></div>
+        <div class="why-card"><div class="why-icon">📱</div><div class="why-title">Real Apps</div><div class="why-desc">Contacts, rankings, e-commerce listings</div></div>
+      </div>
+      <div class="glass-card">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:9px;">SORTING ALGORITHMS</div>
+        <div class="algo-chips">
+          <div class="algo-chip">Bubble Sort</div><div class="algo-chip ours">★ Insertion Sort</div>
+          <div class="algo-chip">Selection Sort</div><div class="algo-chip">Quick Sort</div>
+          <div class="algo-chip">Merge Sort</div><div class="algo-chip">Heap Sort</div>
+          <div class="algo-chip">Shell Sort</div><div class="algo-chip">Radix Sort</div>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6;">Each algorithm differs in <strong style="color:var(--text)">speed</strong>, <strong style="color:var(--text)">memory</strong>, <strong style="color:var(--text)">stability</strong>, and suitability. Today: <strong style="color:var(--orange)">Insertion Sort</strong>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 4 – ANALOGY ════════════ -->
+<div class="slide" id="s4">
+  <div class="eyebrow">Core Concept</div>
+  <div class="slide-title">The <span class="acc">Card Hand</span> Analogy</div>
+  <div class="idea-layout">
+    <div class="idea-left">
+      <div class="glass-card" style="margin-bottom:13px;font-size:13px;color:var(--muted2);line-height:1.7;">Pick one card at a time and slide it left until it fits — that's Insertion Sort.</div>
+      <div class="glass-card">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;">PASS 1 · KEY = 3</div>
+        <div class="card-row"><div class="play-card pc-s">8</div><div class="play-card pc-k">3</div><div class="play-card pc-u">5</div><div class="play-card pc-u">2</div></div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">8 &gt; 3 → shift → insert at [0]</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;">PASS 2 · KEY = 5</div>
+        <div class="card-row"><div class="play-card pc-s">3</div><div class="play-card pc-s">8</div><div class="play-card pc-k">5</div><div class="play-card pc-u">2</div></div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">8 &gt; 5 shift → 3 &lt; 5 stop → insert at [1]</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--green);letter-spacing:2px;margin-bottom:8px;">FINAL · Sorted!</div>
+        <div class="card-row"><div class="play-card pc-s">2</div><div class="play-card pc-s">3</div><div class="play-card pc-s">5</div><div class="play-card pc-s">8</div></div>
+      </div>
+    </div>
+    <div class="idea-right">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:3px;margin-bottom:9px;">HOW IT WORKS</div>
+      <div class="step-flow">
+        <div class="step-item"><div class="step-num" style="background:rgba(61,142,248,.2);color:var(--blue);">1</div><div class="step-text">Index 0 is <strong>already sorted</strong></div></div>
+        <div class="step-item"><div class="step-num" style="background:rgba(255,204,0,.2);color:var(--yellow);">2</div><div class="step-text">Pick next element as <strong>KEY</strong></div></div>
+        <div class="step-item"><div class="step-num" style="background:rgba(255,77,109,.2);color:var(--red);">3</div><div class="step-text"><strong>Compare KEY</strong> with elements on left</div></div>
+        <div class="step-item"><div class="step-num" style="background:rgba(255,112,64,.2);color:var(--orange);">4</div><div class="step-text"><strong>Shift larger elements</strong> one right</div></div>
+        <div class="step-item"><div class="step-num" style="background:rgba(40,217,140,.2);color:var(--green);">5</div><div class="step-text"><strong>Insert KEY</strong> into gap — repeat</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 5 – PSEUDOCODE ════════════ -->
+<div class="slide" id="s5">
+  <div class="eyebrow">Algorithm Design</div>
+  <div class="slide-title">The <span class="blu">Pseudocode</span></div>
+  <div class="pseudo-layout">
+    <div class="pseudo-left">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:7px;">PSEUDOCODE</div>
+      <div class="pseudo-block">
+<span class="pk">INSERTION-SORT</span>(arr, n)<br>
+<span class="pcm">// Outer loop i=1 to n-1</span><br>
+<span class="pkw">for</span> i = <span class="pn">1</span> to n-1:<br>
+&nbsp;&nbsp;<span class="pv">key</span> = arr[i]&nbsp;&nbsp;&nbsp;<span class="pcm">// pick</span><br>
+&nbsp;&nbsp;<span class="pv">j</span> = i - <span class="pn">1</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="pcm">// left ptr</span><br>
+<br>
+&nbsp;&nbsp;<span class="pcm">// Scan &amp; shift</span><br>
+&nbsp;&nbsp;<span class="pkw">while</span> j≥<span class="pn">0</span> <span class="pkw">and</span> arr[j]&gt;<span class="pv">key</span>:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;arr[j+<span class="pn">1</span>] = arr[j]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;j = j - <span class="pn">1</span><br>
+<br>
+&nbsp;&nbsp;<span class="pcm">// Drop into gap</span><br>
+&nbsp;&nbsp;arr[j+<span class="pn">1</span>] = <span class="pv">key</span>
+      </div>
+    </div>
+    <div class="pseudo-right">
+      <div class="info-card"><h4 style="color:var(--teal);">LOOP INVARIANT</h4><p>After each pass <code style="color:var(--orange)">i</code>, the subarray <code style="color:var(--teal)">arr[0..i]</code> is fully sorted. This guarantees correctness for all n.</p></div>
+      <div class="info-card"><h4 style="color:var(--orange);">LINE-BY-LINE</h4>
+        <ul>
+          <li><code style="color:var(--orange)">key=arr[i]</code> — save element before shifting</li>
+          <li><code style="color:var(--orange)">j=i-1</code> — scan from just left of key</li>
+          <li><code style="color:var(--orange)">arr[j+1]=arr[j]</code> — shift larger one right</li>
+          <li><code style="color:var(--orange)">arr[j+1]=key</code> — drop key into correct slot</li>
+        </ul>
+      </div>
+      <div class="info-card" style="border-color:rgba(255,204,0,.2);"><h4 style="color:var(--yellow);">KEY INSIGHT</h4><p>Inner <code style="color:var(--orange)">while</code> stops when it finds arr[j] ≤ key or reaches index -1, then key fills the gap.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 6 – ANIMATION: INSERTION SORT ════════════ -->
+<div class="slide" id="s6">
+  <div style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;text-align:center;margin:0 0 8px;width:100%;">
+    Animation ① — <span style="color:var(--orange)">Insertion Sort</span>
+  </div>
+  <div class="is-wrap">
+    <div class="is-main">
+      <div class="legend-row">
+        <div class="leg"><div class="leg-dot" style="background:var(--yellow)"></div>KEY</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--red)"></div>COMPARE</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--orange)"></div>SHIFT</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--blue)"></div>INSERTED</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--green)"></div>SORTED</div>
+      </div>
+      <div class="arr-stage" id="isStage"></div>
+      <div class="prog-bar" style="width:100%;max-width:520px;margin-bottom:7px;"><div class="prog-fill" id="isProg"></div></div>
+      <div class="is-explain" id="isExplain">Press ▶ Play or Next Step to begin.</div>
+      <div class="is-ctrl">
+        <button class="abtn abtn-play"  onclick="isPlay()">▶ Play</button>
+        <button class="abtn abtn-pause" onclick="isPause()">⏸ Pause</button>
+        <button class="abtn abtn-next"  onclick="isNext()">Next ▶</button>
+        <button class="abtn abtn-reset" onclick="isReset()">↺ Reset</button>
+        <span class="step-lbl" id="isLbl">Step 0/0</span>
+      </div>
+      <div class="pseudo-mini">
+        <span class="pline" id="pl1">  key = arr[i]</span>
+        <span class="pline" id="pl2">  j = i − 1</span>
+        <span class="pline" id="pl3">  <span style="color:var(--blue)">while</span> j≥0 <span style="color:var(--blue)">and</span> arr[j]&gt;key:</span>
+        <span class="pline" id="pl4">    arr[j+1] = arr[j]</span>
+        <span class="pline" id="pl5">    j = j − 1</span>
+        <span class="pline" id="pl6">  arr[j+1] = key</span>
+      </div>
+    </div>
+    <div class="is-side">
+      <div class="var-panel">
+        <div class="vp-lbl">Variables</div>
+        <div class="var-row"><span class="var-name vn-i">i</span><span class="var-val vv-i" id="vi">—</span></div>
+        <div class="var-row"><span class="var-name vn-j">j</span><span class="var-val vv-j" id="vj">—</span></div>
+        <div class="var-row"><span class="var-name vn-k">key</span><span class="var-val vv-k" id="vk">—</span></div>
+      </div>
+      <div class="cx-mini">
+        <div class="cx-lbl2">Complexity</div>
+        <div class="cx-row cx-b"><span class="cx-case">Best</span><span class="cx-val">O(n)</span></div>
+        <div class="cx-row cx-a"><span class="cx-case">Average</span><span class="cx-val">O(n²)</span></div>
+        <div class="cx-row cx-w"><span class="cx-case">Worst</span><span class="cx-val">O(n²)</span></div>
+        <div class="cx-row cx-s"><span class="cx-case">Space</span><span class="cx-val">O(1)</span></div>
+      </div>
+      <div class="glass-card" style="font-size:11.5px;color:var(--muted2);line-height:1.75;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:5px;">PROPERTIES</div>
+        <strong style="color:var(--green)">Stable</strong> · <strong style="color:var(--blue)">In-place</strong><br><strong style="color:var(--orange)">Adaptive</strong> · <strong style="color:var(--teal)">Online</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 7 – BEST CASE ════════════ -->
+<div class="slide" id="s7">
+  <div class="eyebrow">Time Complexity</div>
+  <div class="slide-title">Best Case — <span class="grn">O(n)</span></div>
+  <div class="cx-layout">
+    <div class="cx-left">
+      <div class="cx-hero" style="background:linear-gradient(135deg,rgba(40,217,140,.12),rgba(40,217,140,.03));border:1px solid rgba(40,217,140,.25);">
+        <div class="cx-hero-lbl" style="color:var(--green)">BEST CASE — ALREADY SORTED</div>
+        <div class="cx-hero-val" style="color:var(--green)">O(n)</div>
+        <div class="cx-hero-desc">Inner while never executes — one pass per element</div>
+      </div>
+      <div class="trace-card">
+        <h4>TRACE: [1, 2, 3, 4]</h4>
+        <div class="trace-row"><div class="trace-arr"><div class="trace-cell tc-s">1</div><div class="trace-cell tc-k">2</div><div class="trace-cell tc-d">3</div><div class="trace-cell tc-d">4</div></div><div class="trace-note">i=1, key=2, arr[0]=1≤2 → <span style="color:var(--green)">0 shifts</span></div></div>
+        <div class="trace-row"><div class="trace-arr"><div class="trace-cell tc-s">1</div><div class="trace-cell tc-s">2</div><div class="trace-cell tc-k">3</div><div class="trace-cell tc-d">4</div></div><div class="trace-note">i=2, key=3, arr[1]=2≤3 → <span style="color:var(--green)">0 shifts</span></div></div>
+        <div class="trace-row"><div class="trace-arr"><div class="trace-cell tc-s">1</div><div class="trace-cell tc-s">2</div><div class="trace-cell tc-s">3</div><div class="trace-cell tc-k">4</div></div><div class="trace-note">i=3, key=4, arr[2]=3≤4 → <span style="color:var(--green)">0 shifts</span></div></div>
+      </div>
+    </div>
+    <div class="cx-right">
+      <div class="math-card" style="border-left:3px solid var(--green);">
+<span class="mh" style="color:var(--green)">Outer loop</span> = n-1 times<br>
+<span class="mb">Inner while</span> = 0 times<br><br>
+T(n) = (n-1) × 1<br>
+<span class="mh" style="color:var(--green)">= O(n)</span>
+      </div>
+      <div class="info-card"><h4 style="color:var(--teal)">WHY ADAPTIVE</h4><p>When arr[j] ≤ key, the while skips entirely. Only n-1 comparisons happen — one per outer iteration.</p></div>
+      <div class="info-card" style="border-color:rgba(255,112,64,.2);"><h4 style="color:var(--orange)">REAL WORLD USE</h4><p>Online sorting — new items arrive one by one into a mostly sorted list. Insertion Sort excels here.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 8 – WORST CASE ════════════ -->
+<div class="slide" id="s8">
+  <div class="eyebrow">Time Complexity</div>
+  <div class="slide-title">Worst Case — <span class="acc">O(n²)</span></div>
+  <div class="cx-layout">
+    <div class="cx-left">
+      <div class="cx-hero" style="background:linear-gradient(135deg,rgba(255,77,109,.12),rgba(255,77,109,.03));border:1px solid rgba(255,77,109,.25);">
+        <div class="cx-hero-lbl" style="color:var(--red)">WORST CASE — REVERSE SORTED</div>
+        <div class="cx-hero-val" style="color:var(--red)">O(n²)</div>
+        <div class="cx-hero-desc">Every element must shift the maximum number of times</div>
+      </div>
+      <div class="trace-card">
+        <h4>TRACE: [4, 3, 2, 1]</h4>
+        <div class="trace-row"><div class="trace-arr"><div class="trace-cell tc-s">4</div><div class="trace-cell tc-k">3</div><div class="trace-cell tc-r">2</div><div class="trace-cell tc-r">1</div></div><div class="trace-note" style="color:var(--red)">key=3 → 1 shift</div></div>
+        <div class="trace-row"><div class="trace-arr"><div class="trace-cell tc-s">3</div><div class="trace-cell tc-s">4</div><div class="trace-cell tc-k">2</div><div class="trace-cell tc-r">1</div></div><div class="trace-note" style="color:var(--red)">key=2 → 2 shifts</div></div>
+        <div class="trace-row"><div class="trace-arr"><div class="trace-cell tc-s">2</div><div class="trace-cell tc-s">3</div><div class="trace-cell tc-s">4</div><div class="trace-cell tc-k">1</div></div><div class="trace-note" style="color:var(--red)">key=1 → 3 shifts</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;">
+        <div class="cx-box"><div class="cx-box-lbl">Outer iters</div><div class="cx-box-val" style="color:var(--blue)">n-1</div></div>
+        <div class="cx-box"><div class="cx-box-lbl">Shifts at i</div><div class="cx-box-val" style="color:var(--orange)">i</div></div>
+        <div class="cx-box"><div class="cx-box-lbl">Total</div><div class="cx-box-val" style="color:var(--red)">n(n-1)/2</div></div>
+      </div>
+    </div>
+    <div class="cx-right">
+      <div class="math-card" style="border-left:3px solid var(--red);">
+<span class="mh" style="color:var(--red)">Total shifts</span> =<br>
+1+2+3+...+(n-1)<br>
+= n(n-1)/2<br>
+= (n²-n)/2<br><br>
+<span class="mh" style="color:var(--red)">∴ O(n²)</span>
+      </div>
+      <div class="info-card" style="border-color:rgba(255,77,109,.2);"><h4 style="color:var(--red)">WHEN IT'S BAD</h4><p>Large datasets in reverse order. Switch to Merge Sort O(n log n) for better performance.</p></div>
+      <div class="info-card" style="border-color:rgba(255,204,0,.2);"><h4 style="color:var(--yellow)">AVERAGE CASE</h4><p>Random data → ~n²/4 comparisons. Still <strong style="color:var(--yellow)">O(n²)</strong> but faster than worst in practice.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 9 – C++ CODE ════════════ -->
+<div class="slide" id="s9">
+  <div class="eyebrow">Code · Implementation</div>
+  <div class="slide-title">Core <span class="acc">C++ Code</span></div>
+  <div class="code-layout">
+    <div class="code-left">
+      <div class="when-card">
+        <h4>WHEN TO USE</h4>
+        <div class="when-item"><span style="color:var(--green)">✓</span> Small arrays (&lt;20)</div>
+        <div class="when-item"><span style="color:var(--green)">✓</span> Nearly-sorted data</div>
+        <div class="when-item"><span style="color:var(--green)">✓</span> Online / streaming</div>
+        <div class="when-item"><span style="color:var(--green)">✓</span> Simplicity priority</div>
+        <div class="when-item"><span style="color:var(--red)">✗</span> Large random data</div>
+      </div>
+      <div class="cx-grid">
+        <div class="cx-box"><div class="cx-box-lbl">Best</div><div class="cx-box-val" style="color:var(--green)">O(n)</div></div>
+        <div class="cx-box"><div class="cx-box-lbl">Worst</div><div class="cx-box-val" style="color:var(--red)">O(n²)</div></div>
+        <div class="cx-box"><div class="cx-box-lbl">Space</div><div class="cx-box-val" style="color:var(--teal)">O(1)</div></div>
+        <div class="cx-box"><div class="cx-box-lbl">Stable</div><div class="cx-box-val" style="color:var(--green)">Yes</div></div>
+      </div>
+    </div>
+    <div class="code-right">
+  <div class="code-block">
+<pre><code>
+<span class="cm">// Insertion Sort — C++</span>
+<span class="kw">#include</span> <span class="str">&lt;iostream&gt;</span>
+<span class="kw">using namespace</span> std;
+<span class="kw">void</span> <span class="fn">insertionSort</span>(<span class="kw">int</span> arr[], <span class="kw">int</span> n) {
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">1</span>; i &lt; n; i++) {
+        <span class="kw">int</span> key = arr[i];   <span class="cm">// pick element</span>
+        <span class="kw">int</span> j = i - <span class="num">1</span>;   <span class="cm">// scan from left</span>
+        <span class="cm">// shift larger elements right</span>
+        <span class="kw">while</span> (j &gt;= <span class="num">0</span> &amp;&amp; arr[j] &gt; key) {
+            arr[j + <span class="num">1</span>] = arr[j];
+            j--;}
+        arr[j + <span class="num">1</span>] = key; <span class="cm">// insert key</span>}
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="kw">int</span> arr[] = {<span class="num">8</span>,<span class="num">3</span>,<span class="num">5</span>,<span class="num">2</span>,<span class="num">7</span>,<span class="num">1</span>,<span class="num">6</span>};
+    <span class="kw">int</span> n = <span class="kw">sizeof</span>(arr) / <span class="kw">sizeof</span>(arr[<span class="num">0</span>]);
+    insertionSort(arr, n);
+    <span class="cm">// Output: 1 2 3 5 6 7 8</span>
+    <span class="kw">for</span> (<span class="kw">int</span> i = <span class="num">0</span>; i &lt; n; i++)
+        cout &lt;&lt; arr[i] &lt;&lt; <span class="str">" "</span>;
+    <span class="kw">return</span> <span class="num">0</span>;
+}
+</code></pre>
+  </div>
+</div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 10 – BIG-O TABLE ════════════ -->
+<div class="slide" id="s10">
+  <div class="eyebrow">Performance Comparison</div>
+  <div class="tbl-title">Big-O <span>Comparison</span> Table</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th rowspan="2" style="width:108px;">Algorithm</th><th colspan="3">🗃️ Array</th><th colspan="3">🔗 Linked List</th><th rowspan="2">Space</th><th rowspan="2">Stable</th><th rowspan="2" style="width:108px;">LL Notes</th></tr>
+        <tr><th>Worst</th><th>Avg</th><th>Best</th><th>Worst</th><th>Avg</th><th>Best</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="a-name">Bubble Sort</td><td class="tc-y">O(n²)</td><td class="tc-y">O(n²)</td><td class="tc-g">O(n)</td><td class="tc-y">O(n²)</td><td class="tc-y">O(n²)</td><td class="tc-g">O(n)</td><td>O(1)</td><td class="stable-y">Yes</td><td style="font-size:10px;color:var(--muted);text-align:left;">Swap adjacent nodes</td></tr>
+        <tr class="hl-row"><td class="a-name">★ Insertion Sort</td><td class="tc-y">O(n²)</td><td class="tc-y">O(n²)</td><td class="tc-g">O(n)</td><td class="tc-y">O(n²)</td><td class="tc-y">O(n²)</td><td class="tc-g">O(n)</td><td>O(1)</td><td class="stable-y">Yes</td><td style="font-size:10px;color:var(--teal);text-align:left;">✔ Relinks next only!</td></tr>
+        <tr><td class="a-name">Quick Sort</td><td class="tc-y">O(n²)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-y">O(n²)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(log n)</td><td class="stable-n">No</td><td style="font-size:10px;color:var(--muted);text-align:left;">No random access on LL</td></tr>
+        <tr><td class="a-name">Merge Sort</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-g">O(1)*</td><td class="stable-y">Yes</td><td style="font-size:10px;color:var(--green);text-align:left;">Best for LL</td></tr>
+        <tr><td class="a-name">Heap Sort</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-r" colspan="3">Not Ideal</td><td>O(1)</td><td class="stable-n">No</td><td style="font-size:10px;color:var(--red);text-align:left;">Needs random access</td></tr>
+        <tr><td class="a-name">Shell Sort</td><td class="tc-y">O(n²)</td><td class="tc-t">O(n log n)</td><td class="tc-t">O(n log n)</td><td class="tc-r" colspan="3">Not Ideal</td><td>O(1)</td><td class="stable-n">No</td><td style="font-size:10px;color:var(--red);text-align:left;">Gap-based, poor on LL</td></tr>
+      </tbody>
+    </table>
+    <div class="tbl-notes">
+      <div class="tbl-note"><strong>🗃️ Array:</strong> Insertion Sort physically shifts integer values in memory — O(n) shifts per pass.</div>
+      <div class="tbl-note t"><strong>🔗 Linked List:</strong> Only <code style="color:var(--yellow)">next</code> pointers relinked — no data movement. insertBegin O(1).</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 11 – ANIMATION: ARRAY CLASS ════════════ -->
+<div class="slide" id="s11">
+  <div class="oa-header">
+    <div class="oa-badge oa-badge-arr">ARRAY CLASS</div>
+    <span style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;">Animation ② — <span style="color:var(--blue)">Array Class Operations</span></span>
+  </div>
+  <div class="oa-layout">
+    <!-- LEFT: animation -->
+    <div class="oa-right" style="flex:1;">
+      <!-- Op tabs -->
+      <div class="op-tabs">
+        <button class="op-tab active" id="arr-tab-ib"  onclick="arrSetOp('insertBegin')">insertBegin</button>
+        <button class="op-tab"        id="arr-tab-rb"  onclick="arrSetOp('removeBegin')">removeBegin</button>
+        <button class="op-tab"        id="arr-tab-dis" onclick="arrSetOp('display')">display</button>
+        <button class="op-tab"        id="arr-tab-srt" onclick="arrSetOp('sorting')">sorting</button>
+      </div>
+      <div class="anim-section" style="flex:1;">
+        <div class="anim-title-bar">ARRAY STATE</div>
+        <div class="anim-stage" id="arrAnimStage" style="min-height:90px;"></div>
+        <div class="prog-bar"><div class="prog-fill" id="arrProg"></div></div>
+        <div class="anim-explain" id="arrExplain">Select an operation above, then press ▶ Play.</div>
+        <div class="anim-controls">
+          <button class="abtn abtn-play"  onclick="arrPlay()">▶ Play</button>
+          <button class="abtn abtn-pause" onclick="arrPause()">⏸ Pause</button>
+          <button class="abtn abtn-next"  onclick="arrNextStep()">Next ▶</button>
+          <button class="abtn abtn-reset" onclick="arrReset()">↺ Reset</button>
+          <span class="step-lbl" id="arrStepLbl">Step 0/0</span>
+        </div>
+      </div>
+    </div>
+   <!-- RIGHT: code + method ref -->
+<div class="oa-left" style="flex:0 0 330px;display:flex;flex-direction:column;gap:10px;min-height:0;">
+  <div class="oa-code" style="flex:1;" id="arrCodePanel">
+<pre><code>
+<span class="cm">// insertBegin — select operation above</span>
+<span class="kw">void</span> <span class="fn">insertBegin</span>(<span class="kw">int</span> val) {
+    <span class="kw">if</span> (size == capacity) {
+        <span class="kw">return</span>;
+    }
+
+    <span class="kw">for</span> (<span class="kw">int</span> i = size; i &gt; <span class="num">0</span>; i--) {
+        data[i] = data[i - <span class="num">1</span>]; <span class="cm">// shift right</span>
+    }
+
+    data[<span class="num">0</span>] = val;
+    size++;
+}
+</code></pre>
+  </div>
+</div>
+      <div class="method-ref">
+        <h4>METHODS — Array Class</h4>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--blue)"></div><div><div class="mref-name">insertBegin(val)</div><div class="mref-desc">O(n) — shifts all right, adds at [0]</div></div></div>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--red)"></div><div><div class="mref-name">removeBegin()</div><div class="mref-desc">O(n) — shifts all left, removes [0]</div></div></div>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--green)"></div><div><div class="mref-name">display()</div><div class="mref-desc">O(n) — prints each element</div></div></div>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--yellow)"></div><div><div class="mref-name">sorting()</div><div class="mref-desc">O(n²) — Insertion Sort in-place</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 12 – ANIMATION: LINKED LIST ════════════ -->
+<div class="slide" id="s12">
+  <div class="oa-header">
+    <div class="oa-badge oa-badge-ll">LINKED LIST CLASS</div>
+    <span style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;">Animation ③ — <span style="color:var(--teal)">Linked List Operations</span></span>
+  </div>
+  <div class="oa-layout">
+    <div class="oa-right" style="flex:1;">
+      <div class="op-tabs">
+        <button class="op-tab op-tab-ll active" id="ll-tab-ib"  onclick="llSetOp('insertBegin')">insertBegin</button>
+        <button class="op-tab op-tab-ll"        id="ll-tab-rb"  onclick="llSetOp('removeBegin')">removeBegin</button>
+        <button class="op-tab op-tab-ll"        id="ll-tab-dis" onclick="llSetOp('display')">display</button>
+        <button class="op-tab op-tab-ll"        id="ll-tab-srt" onclick="llSetOp('sorting')">sorting</button>
+      </div>
+      <div class="anim-section" style="flex:1;">
+        <div class="anim-title-bar">LINKED LIST STATE</div>
+        <div class="anim-stage" id="llAnimStage" style="min-height:90px;align-items:center;"></div>
+        <div class="prog-bar"><div class="prog-fill" id="llProg"></div></div>
+        <div class="anim-explain" id="llExplain">Select an operation above, then press ▶ Play.</div>
+        <div class="anim-controls">
+          <button class="abtn abtn-play"  onclick="llPlay()" style="background:var(--teal);color:#000;">▶ Play</button>
+          <button class="abtn abtn-pause" onclick="llPause()">⏸ Pause</button>
+          <button class="abtn abtn-next"  onclick="llNextStep()">Next ▶</button>
+          <button class="abtn abtn-reset" onclick="llReset()">↺ Reset</button>
+          <span class="step-lbl" id="llStepLbl">Step 0/0</span>
+        </div>
+      </div>
+    </div>
+    <div class="oa-left" style="flex:0 0 330px;display:flex;flex-direction:column;gap:10px;min-height:0;">
+  <div class="oa-code" style="flex:1;" id="llCodePanel">
+<pre><code>
+<span class="cm">// insertBegin — O(1) relink</span>
+<span class="kw">void</span> <span class="fn">insertBegin</span>(<span class="kw">int</span> val) {
+    Node* nd = <span class="kw">new</span> <span class="fn">Node</span>(val);
+
+    nd-&gt;next = head; <span class="cm">// point to old head</span>
+    head = nd;       <span class="cm">// update head</span>
+}
+</code></pre>
+  </div>
+</div>
+      <div class="method-ref">
+        <h4>METHODS — Linked List</h4>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--teal)"></div><div><div class="mref-name">insertBegin(val)</div><div class="mref-desc">O(1) — just relink head pointer</div></div></div>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--red)"></div><div><div class="mref-name">removeBegin()</div><div class="mref-desc">O(1) — unlink head, delete node</div></div></div>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--green)"></div><div><div class="mref-name">display()</div><div class="mref-desc">O(n) — traverse via next pointers</div></div></div>
+        <div class="mref-item"><div class="mref-dot" style="background:var(--yellow)"></div><div><div class="mref-name">sorting()</div><div class="mref-desc">O(n²) — relinks next pointers only</div></div></div>
+      </div>
+      <div class="output-card2">
+        <h4>KEY DIFFERENCE</h4>
+        insertBegin: <span style="color:var(--teal)">LL=O(1)</span> vs <span style="color:var(--blue)">Arr=O(n)</span><br>
+        sorting: <span style="color:var(--yellow)">relinks next</span> — no data copy<br>
+        removeBegin: <span style="color:var(--teal)">LL=O(1)</span> vs <span style="color:var(--blue)">Arr=O(n)</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 13 – SIDE BY SIDE ════════════ -->
+<div class="slide" id="s13">
+  <div class="sb-header"><span style="color:var(--blue)">Array</span> vs <span style="color:var(--teal)">Linked List</span> — Side by Side</div>
+  <div class="sb-layout">
+    <div class="sb-col">
+      <div class="sb-col-header"><div class="oa-badge oa-badge-arr">ARRAY CLASS</div><span style="font-size:10px;color:var(--muted)">Physical data shifting</span></div>
+      <div class="sb-code">
+`<span class="cm">// sorting() — Array</span>
+<span class="kw">void</span> <span class="fn">sorting</span>() {
+  <span class="kw">for</span> (<span class="kw">int</span> i=<span class="num">1</span>;i&lt;size;i++){
+    <span class="kw">int</span> key=data[i], j=i-<span class="num">1</span>;\n\
+    <span class="kw">while</span>(j&gt;=<span class="num">0</span>&amp;&amp;data[j]&gt;key){
+      data[j+<span class="num">1</span>]=data[j]; <span class="cm">// COPY</span>
+      j--;
+    }
+    data[j+<span class="num">1</span>]=key;
+  }}
+<span class="cm">// insertBegin — O(n) shifts!</span>
+<span class="kw">void</span> <span class="fn">insertBegin</span>(<span class="kw">int</span> val) {
+  <span class="kw">for</span>(<span class="kw">int</span> i=size;i&gt;<span class="num">0</span>;i--)
+    data[i]=data[i-<span class="num">1</span>]; <span class="cm">// shift</span>
+  data[<span class="num">0</span>]=val; size++;}
+<span class="cm">// removeBegin — O(n) shifts!</span>
+<span class="kw">void</span> <span class="fn">removeBegin</span>() {
+  <span class="kw">for</span>(<span class="kw">int</span> i=<span class="num">0</span>;i&lt;size-<span class="num">1</span>;i++)
+    data[i]=data[i+<span class="num">1</span>]; <span class="cm">// shift</span>
+  size--;}
+      </div>
+    </div>
+    <div class="sb-col">
+      <div class="sb-col-header"><div class="oa-badge oa-badge-ll">LINKED LIST</div><span style="font-size:10px;color:var(--muted)">Pointer relinking only</span></div>
+      <div class="sb-code">
+<span class="cm">// sorting() — LinkedList</span>
+<span class="kw">void</span> <span class="fn">sorting</span>() {
+  Node* sorted=<span class="kw">nullptr</span>, *curr=head;
+  <span class="kw">while</span>(curr){
+    Node* nxt=curr-&gt;next;
+    <span class="kw">if</span>(!sorted||sorted-&gt;data&gt;=curr-&gt;data){
+      curr-&gt;next=sorted; <span class="cm">// RELINK</span>
+      sorted=curr;
+    } <span class="kw">else</span> {
+      Node* s=sorted;
+      <span class="kw">while</span>(s-&gt;next&amp;&amp;s-&gt;next-&gt;data&lt;curr-&gt;data)
+        s=s-&gt;next;
+      curr-&gt;next=s-&gt;next; <span class="cm">// RELINK</span>
+      s-&gt;next=curr;       <span class="cm">// RELINK</span>}
+    curr=nxt;}
+  head=sorted;}
+<span class="cm">// insertBegin — O(1) relink!</span>
+<span class="kw">void</span> <span class="fn">insertBegin</span>(<span class="kw">int</span> val){
+  Node* nd=<span class="kw">new</span> <span class="fn">Node</span>(val);
+  nd-&gt;next=head; head=nd;
+}
+<span class="cm">// removeBegin — O(1) relink!</span>
+<span class="kw">void</span> <span class="fn">removeBegin</span>(){
+  Node* tmp=head;
+  head=head-&gt;next; <span class="kw">delete</span> tmp;
+}
+      </div>
+    </div>
+    <div class="sb-side">
+      <div class="diff-card"><h4>ARRAY SORT</h4>
+        <div class="diff-item"><span style="color:var(--blue)">▶</span> Copies integers</div>
+        <div class="diff-item"><span style="color:var(--blue)">▶</span> Index arithmetic</div>
+        <div class="diff-item"><span style="color:var(--blue)">▶</span> O(n) shifts/pass</div>
+        <div class="diff-item"><span style="color:var(--blue)">▶</span> Cache friendly</div>
+      </div>
+      <div class="diff-card"><h4 style="color:var(--teal)">LL SORT</h4>
+        <div class="diff-item"><span style="color:var(--teal)">▶</span> No data copy!</div>
+        <div class="diff-item"><span style="color:var(--teal)">▶</span> Relinks next ptr</div>
+        <div class="diff-item"><span style="color:var(--teal)">▶</span> insertBegin O(1)</div>
+        <div class="diff-item"><span style="color:var(--teal)">▶</span> Traversal O(n)</div>
+      </div>
+      <div class="diff-card" style="border-color:rgba(255,204,0,.2);"><h4 style="color:var(--yellow)">BOTH</h4>
+        <div class="diff-item"><span style="color:var(--yellow)">●</span> O(n²) sort</div>
+        <div class="diff-item"><span style="color:var(--yellow)">●</span> O(1) space</div>
+        <div class="diff-item"><span style="color:var(--yellow)">●</span> Stable</div>
+        <div class="diff-item"><span style="color:var(--yellow)">●</span> In-place</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 14 – PROPERTIES ════════════ -->
+<div class="slide" id="s14">
+  <div class="eyebrow">Key Properties</div>
+  <div class="slide-title">Insertion Sort <span class="acc">Characteristics</span></div>
+  <div class="props-grid">
+    <div class="prop-card"><div class="prop-icon">⚖️</div><div class="prop-name">Stable Sort</div><div class="prop-desc">Equal elements maintain original relative order — critical for multi-key sorting</div></div>
+    <div class="prop-card"><div class="prop-icon">📦</div><div class="prop-name">In-Place</div><div class="prop-desc">Only O(1) extra memory — sorts within the original data structure</div></div>
+    <div class="prop-card"><div class="prop-icon">⚡</div><div class="prop-name">Adaptive</div><div class="prop-desc">Skips unnecessary work when data is partially sorted</div></div>
+    <div class="prop-card"><div class="prop-icon">🌐</div><div class="prop-name">Online</div><div class="prop-desc">Can sort a stream — doesn't need the full input before starting</div></div>
+    <div class="prop-card"><div class="prop-icon">🎯</div><div class="prop-name">Simple Code</div><div class="prop-desc">Fewest lines of any O(n²) sort — easy to understand and modify</div></div>
+    <div class="prop-card"><div class="prop-icon">🔗</div><div class="prop-name">LL Friendly</div><div class="prop-desc">On linked lists only next pointers are relinked — no data movement at all</div></div>
+  </div>
+</div>
+
+<!-- ════════════ SLIDE 15 – Q&A ════════════ -->
+<div class="slide" id="s15">
+  <div class="sum-content">
+    <div class="sum-title">Thank You! <span class="g">Questions?</span></div>
+    <div class="sum-grid">
+      <div class="sum-card"><div class="sum-val" style="color:var(--green)">O(n)</div><div class="sum-lbl">Best case</div></div>
+      <div class="sum-card"><div class="sum-val" style="color:var(--red)">O(n²)</div><div class="sum-lbl">Worst/Average</div></div>
+      <div class="sum-card"><div class="sum-val" style="color:var(--teal)">O(1)</div><div class="sum-lbl">Space</div></div>
+      <div class="sum-card"><div class="sum-val" style="color:var(--green)">✓</div><div class="sum-lbl">Stable</div></div>
+      <div class="sum-card"><div class="sum-val" style="color:var(--blue)">✓</div><div class="sum-lbl">In-place</div></div>
+      <div class="sum-card"><div class="sum-val" style="color:var(--orange)">✓</div><div class="sum-lbl">Adaptive</div></div>
+    </div>
+    <div class="qa-box"><div class="qa-big">❓ Q & A</div><p>Concept · Pseudocode · Complexity · Array Class Animation · Linked List Animation · Big-O Comparison</p></div>
+    <div class="team-row"><div class="team-chip">PBL · Sorting</div><div class="team-chip">Group 5</div><div class="team-chip">Insertion Sort</div><div class="team-chip">C++</div></div>
+  </div>
+</div>
+
+</div><!-- /.deck -->
+
+<!-- NAV -->
+<div class="nav">
+  <button class="nav-btn" id="prevBtn" onclick="goSlide(cur-1)" disabled>← Prev</button>
+  <div class="nav-center">
+    <div class="dots" id="dots"></div>
+    <div class="slide-lbl" id="slideLbl"></div>
+  </div>
+  <button class="nav-btn" id="nextBtn" onclick="goSlide(cur+1)">Next →</button>
+</div>
+
+<script>
+// ══════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════
+const NAMES=[
+  "01 · Title","02 · Learning Outcomes","03 · What is Sorting",
+  "04 · Card Analogy","05 · Pseudocode","06 · Animation ① — Insertion Sort",
+  "07 · Best Case O(n)","08 · Worst Case O(n²)","09 · C++ Code",
+  "10 · Big-O Table","11 · Animation ② — Array Class",
+  "12 · Animation ③ — Linked List","13 · Side by Side",
+  "14 · Properties","15 · Q&A"
+];
+const TOTAL=15; let cur=1;
+const dotsEl=document.getElementById("dots");
+for(let i=1;i<=TOTAL;i++){
+  let d=document.createElement("div");
+  d.className="ndot"+(i===1?" on":"");
+  d.onclick=()=>goSlide(i);
+  dotsEl.appendChild(d);
+}
+function goSlide(n){
+  if(n<1||n>TOTAL)return;
+  const prev=document.getElementById("s"+cur);
+  prev.classList.add("exit-l");
+  setTimeout(()=>prev.classList.remove("exit-l","active"),450);
+  prev.classList.remove("active");
+  cur=n;
+  document.getElementById("s"+cur).classList.add("active");
+  document.querySelectorAll(".ndot").forEach((d,i)=>d.classList.toggle("on",i===n-1));
+  document.getElementById("prevBtn").disabled=n===1;
+  document.getElementById("nextBtn").disabled=n===TOTAL;
+  document.getElementById("slideLbl").innerText=NAMES[n-1];
+  if(n===6) isReset();
+  if(n===11) arrReset();
+  if(n===12) llReset();
+}
+document.getElementById("slideLbl").innerText=NAMES[0];
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"||e.key==="PageDown") goSlide(cur+1);
+  if(e.key==="ArrowLeft" ||e.key==="PageUp")   goSlide(cur-1);
+});
+
+// ══════════════════════════════════════════════════════
+//  ANIMATION ① — INSERTION SORT (Slide 6)
+// ══════════════════════════════════════════════════════
+const IS_ARR=[8,3,5,2,7,1,6];
+let isSteps=[],isSp=0,isTimer=null;
+function isPush(arr,sortedTo,keyIdx,cmpIdx,shiftIdx,insIdx,text,pl,vars){
+  isSteps.push({arr:[...arr],sortedTo,keyIdx,cmpIdx,shiftIdx,insIdx,text,pl,vars});
+}
+function isGenSteps(){
+  let a=[...IS_ARR]; isSteps=[];
+  isPush(a,-1,null,null,null,null,"Initial array — press ▶ to begin.",null,{i:"—",j:"—",k:"—"});
+  for(let i=1;i<a.length;i++){
+    let key=a[i];
+    isPush(a,i-1,i,null,null,null,`i=${i} → Pick KEY = ${key} from index [${i}]`,"pl1",{i,j:"—",k:key});
+    let j=i-1;
+    isPush(a,i-1,i,null,null,null,`Set j=${j}. Scan left of KEY.`,"pl2",{i,j,k:key});
+    while(j>=0&&a[j]>key){
+      isPush(a,i-1,i,j,null,null,`arr[${j}]=${a[j]} > KEY(${key}) → shift right.`,"pl3",{i,j,k:key});
+      a[j+1]=a[j];
+      isPush(a,i-1,null,null,j+1,null,`Shifted ${a[j+1]} → position [${j+1}].`,"pl4",{i,j,k:key});
+      j--;
+      isPush(a,i-1,null,null,null,null,`j=${j}. ${j>=0?`Check arr[${j}]=${a[j]} vs KEY.`:"j<0 — stop."}`,"pl5",{i,j,k:key});
+    }
+    a[j+1]=key;
+    isPush(a,i,null,null,null,j+1,`✓ Inserted KEY(${key}) at [${j+1}]. Sorted: 0–${i}.`,"pl6",{i,j,k:key});
+  }
+  isPush(a,a.length-1,null,null,null,null,"🎉 Array fully sorted!",null,{i:"done",j:"—",k:"—"});
+}
+function isRender(s){
+  const stage=document.getElementById("isStage"); stage.innerHTML="";
+  s.arr.forEach((v,idx)=>{
+    let w=document.createElement("div"); w.className="cell-wrap";
+    let ptr=`<div class="ptr-area">`;
+    if(s.keyIdx===idx&&s.insIdx==null)ptr+=`<span class="ptr-lbl ptr-k">KEY</span>`;
+    else if(s.cmpIdx===idx)ptr+=`<span class="ptr-lbl ptr-j">j</span>`;
+    ptr+=`</div>`;
+    let cls="acell ";
+    if(s.insIdx===idx) cls+="ac-ins";
+    else if(s.keyIdx===idx&&!s.insIdx) cls+="ac-key";
+    else if(s.cmpIdx===idx) cls+="ac-cmp";
+    else if(s.shiftIdx===idx) cls+="ac-sft";
+    else if(idx<=s.sortedTo) cls+="ac-srt";
+    else cls+="ac-def";
+    w.innerHTML=`${ptr}<div class="${cls}">${v}</div><div class="cidx">[${idx}]</div>`;
+    stage.appendChild(w);
+  });
+  const ex=document.getElementById("isExplain");
+  ex.innerText=s.text;
+  ex.style.borderLeftColor=s.insIdx!=null?"var(--green)":s.cmpIdx!=null?"var(--red)":"var(--blue)";
+  if(s.text.includes("🎉"))ex.classList.add("all-done"); else ex.classList.remove("all-done");
+  ["pl1","pl2","pl3","pl4","pl5","pl6"].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle("hl",s.pl===id);});
+  document.getElementById("vi").innerText=s.vars.i;
+  document.getElementById("vj").innerText=s.vars.j;
+  document.getElementById("vk").innerText=s.vars.k;
+  document.getElementById("isProg").style.width=((isSp/Math.max(isSteps.length-1,1))*100)+"%";
+  document.getElementById("isLbl").innerText=`Step ${isSp}/${isSteps.length-1}`;
+}
+function isNext(){if(isSp<isSteps.length){isRender(isSteps[isSp]);isSp++;}else isPause();}
+function isPlay(){if(isTimer)return;if(isSp>=isSteps.length)isReset();isTimer=setInterval(()=>{if(isSp>=isSteps.length)isPause();else isNext();},1050);}
+function isPause(){clearInterval(isTimer);isTimer=null;}
+function isReset(){isPause();isGenSteps();isSp=0;isRender(isSteps[0]);}
+isGenSteps(); isRender(isSteps[0]);
+
+// ══════════════════════════════════════════════════════
+//  ANIMATION ② — ARRAY CLASS (Slide 11)
+// ══════════════════════════════════════════════════════
+let arrData=[5,3,8,1];  // initial state of Array
+let arrSteps=[],arrSp=0,arrTimer=null,arrOp="insertBegin";
+
+const ARR_CODES = {
+  insertBegin:`<span class="cm">// insertBegin(val) — O(n)</span>
+<span class="kw">void</span> <span class="fn">insertBegin</span>(<span class="kw">int</span> val) {
+    <span class="kw">if</span>(size==capacity){<span class="kw">return</span>;}
+    <span class="kw">for</span>(<span class="kw">int</span> i=size;i&gt;<span class="num">0</span>;i--)
+        data[i]=data[i-<span class="num">1</span>]; <span class="cm">// shift right</span>
+    data[<span class="num">0</span>]=val;
+    size++;
+}`,
+  removeBegin:`<span class="cm">// removeBegin() — O(n)</span>
+<span class="kw">void</span> <span class="fn">removeBegin</span>() {
+    <span class="kw">if</span>(size==<span class="num">0</span>){<span class="kw">return</span>;}
+    <span class="kw">for</span>(<span class="kw">int</span> i=<span class="num">0</span>;i&lt;size-<span class="num">1</span>;i++)
+        data[i]=data[i+<span class="num">1</span>]; <span class="cm">// shift left</span>
+    size--;
+}`,
+  display:`<span class="cm">// display() — O(n)</span>
+<span class="kw">void</span> <span class="fn">display</span>() {
+    <span class="kw">for</span>(<span class="kw">int</span> i=<span class="num">0</span>;i&lt;size;i++)
+        cout &lt;&lt; data[i] &lt;&lt; <span class="str">" "</span>;
+    cout &lt;&lt; <span class="str">"\\n"</span>;
+}`,
+  sorting:`<span class="cm">// sorting() — Insertion Sort O(n²)</span>
+<span class="kw">void</span> <span class="fn">sorting</span>() {
+    <span class="kw">for</span>(<span class="kw">int</span> i=<span class="num">1</span>;i&lt;size;i++){
+        <span class="kw">int</span> key=data[i], j=i-<span class="num">1</span>;
+        <span class="kw">while</span>(j&gt;=<span class="num">0</span>&amp;&amp;data[j]&gt;key){
+            data[j+<span class="num">1</span>]=data[j]; <span class="cm">// shift</span>
+            j--;
+        }
+        data[j+<span class="num">1</span>]=key;
+    }
+}`
+};
+
+function arrPushStep(data,highlight,text,special){
+  arrSteps.push({data:[...data],highlight,text,special:special||{}});
+}
+
+function arrGenInsertBegin(){
+  let d=[...arrData]; arrSteps=[];
+  const newVal=7;
+  arrPushStep(d,[],"insertBegin(7) — will add 7 at front (index 0).");
+  // shift all right
+  d=[...d,0]; // expand
+  for(let i=d.length-1;i>0;i--){
+    d[i]=d[i-1];
+    arrPushStep([...d],[i],`Shift: data[${i}] = data[${i-1}] = ${d[i]}`);
+  }
+  d[0]=newVal;
+  arrPushStep([...d],[0],`Insert 7 at data[0]. Done! size++.`,{new:0});
+}
+
+function arrGenRemoveBegin(){
+  let d=[...arrData]; arrSteps=[];
+  arrPushStep(d,[0],`removeBegin() — will remove data[0]=${d[0]}.`);
+  const removed=d[0];
+  for(let i=0;i<d.length-1;i++){
+    d[i]=d[i+1];
+    arrPushStep([...d.slice(0,d.length-1+(i<d.length-2?1:0))],[i],`Shift: data[${i}] = data[${i+1}] = ${d[i]}`);
+  }
+  d.pop();
+  arrPushStep([...d],[],"Remove complete. size--. "+removed+" is gone.");
+}
+
+function arrGenDisplay(){
+  let d=[...arrData]; arrSteps=[];
+  arrPushStep(d,[],"display() — will print each element.");
+  for(let i=0;i<d.length;i++){
+    arrPushStep(d,[i],`Print data[${i}] = ${d[i]}.`);
+  }
+  arrPushStep(d,[],"display() done! All elements printed.");
+}
+
+function arrGenSorting(){
+  let d=[...arrData]; arrSteps=[];
+  arrPushStep(d,[],"sorting() — Insertion Sort. Sorted partition: [0..0].");
+  for(let i=1;i<d.length;i++){
+    let key=d[i];
+    arrPushStep([...d],[i],`i=${i}: Pick KEY=${key} from index [${i}].`);
+    let j=i-1;
+    while(j>=0&&d[j]>key){
+      arrPushStep([...d],[j,j+1],`arr[${j}]=${d[j]}>KEY(${key}) → shift right.`);
+      d[j+1]=d[j]; j--;
+      arrPushStep([...d],[j+1],`Shifted. j=${j}.`);
+    }
+    d[j+1]=key;
+    arrPushStep([...d],[j+1],`Inserted KEY=${key} at [${j+1}]. Sorted: 0–${i}.`,{sorted:i});
+  }
+  arrPushStep([...d],[],"🎉 Array fully sorted!",{sorted:d.length-1});
+}
+
+function arrRenderStep(s){
+  const stage=document.getElementById("arrAnimStage"); stage.innerHTML="";
+  s.data.forEach((v,idx)=>{
+    let wrap=document.createElement("div"); wrap.className="cell-wrap2";
+    let cls="acell ";
+    if(s.special.new===idx) cls+="ac-new";
+    else if(s.special.sorted!=null&&idx<=s.special.sorted) cls+="ac-srt";
+    else if(s.highlight.includes(idx)) cls+="ac-cmp";
+    else cls+="ac-def";
+    wrap.innerHTML=`<div class="${cls}">${v}</div><div class="cell-idx">[${idx}]</div>`;
+    stage.appendChild(wrap);
+  });
+  const ex=document.getElementById("arrExplain");
+  ex.innerText=s.text;
+  if(s.text.includes("🎉"))ex.classList.add("all-done"); else ex.classList.remove("all-done");
+  document.getElementById("arrProg").style.width=((arrSp/Math.max(arrSteps.length-1,1))*100)+"%";
+  document.getElementById("arrStepLbl").innerText=`Step ${arrSp}/${arrSteps.length-1}`;
+}
+
+function arrSetOp(op){
+  arrOp=op; arrPause();
+  document.querySelectorAll(".op-tab:not(.op-tab-ll)").forEach(b=>b.classList.remove("active"));
+  document.getElementById("arr-tab-"+{insertBegin:"ib",removeBegin:"rb",display:"dis",sorting:"srt"}[op]).classList.add("active");
+  document.getElementById("arrCodePanel").innerHTML=ARR_CODES[op];
+  arrReset();
+}
+function arrGenSteps(){
+  if(arrOp==="insertBegin") arrGenInsertBegin();
+  else if(arrOp==="removeBegin") arrGenRemoveBegin();
+  else if(arrOp==="display") arrGenDisplay();
+  else arrGenSorting();
+}
+function arrNextStep(){if(arrSp<arrSteps.length){arrRenderStep(arrSteps[arrSp]);arrSp++;}else arrPause();}
+function arrPlay(){if(arrTimer)return;if(arrSp>=arrSteps.length)arrReset();arrTimer=setInterval(()=>{if(arrSp>=arrSteps.length)arrPause();else arrNextStep();},900);}
+function arrPause(){clearInterval(arrTimer);arrTimer=null;}
+function arrReset(){arrPause();arrGenSteps();arrSp=0;arrRenderStep(arrSteps[0]);}
+arrGenSteps(); arrRenderStep(arrSteps[0]);
+
+// ══════════════════════════════════════════════════════
+//  ANIMATION ③ — LINKED LIST (Slide 12)
+// ══════════════════════════════════════════════════════
+let llData=[5,3,8,1]; // head → 5 → 3 → 8 → 1 → NULL
+let llSteps=[],llSp=0,llTimer=null,llOp="insertBegin";
+
+const LL_CODES={
+  insertBegin:`<span class="cm">// insertBegin(val) — O(1)</span>
+<span class="kw">void</span> <span class="fn">insertBegin</span>(<span class="kw">int</span> val) {
+    Node* nd = <span class="kw">new</span> <span class="fn">Node</span>(val);
+    nd->next = head; <span class="cm">// point to old head</span>
+    head = nd;       <span class="cm">// update head pointer</span>
+}`,
+  removeBegin:`<span class="cm">// removeBegin() — O(1)</span>
+<span class="kw">void</span> <span class="fn">removeBegin</span>() {
+    <span class="kw">if</span>(!head){ <span class="kw">return</span>; }
+    Node* tmp = head;
+    head = head->next; <span class="cm">// advance head</span>
+    <span class="kw">delete</span> tmp;        <span class="cm">// free old head</span>
+}`,
+  display:`<span class="cm">// display() — O(n)</span>
+<span class="kw">void</span> <span class="fn">display</span>() {
+    <span class="kw">for</span>(Node* c=head; c; c=c->next)
+        cout &lt;&lt; c->data &lt;&lt; <span class="str">" → "</span>;
+    cout &lt;&lt; <span class="str">"NULL\\n"</span>;
+}`,
+  sorting:`<span class="cm">// sorting() — Insertion Sort O(n²)</span>
+<span class="cm">// Only relinks next pointers — no data copy!</span>
+<span class="kw">void</span> <span class="fn">sorting</span>() {
+    Node *sorted=<span class="kw">nullptr</span>, *curr=head;
+    <span class="kw">while</span>(curr){
+        Node* nxt=curr->next;
+        <span class="kw">if</span>(!sorted||sorted->data&gt;=curr->data){
+            curr->next=sorted; sorted=curr;
+        } <span class="kw">else</span> {
+            Node* s=sorted;
+            <span class="kw">while</span>(s->next&amp;&amp;s->next->data&lt;curr->data) s=s->next;
+            curr->next=s->next; s->next=curr;
+        }
+        curr=nxt;
+    }
+    head=sorted;
+}`
+};
+
+function llPushStep(list,highlight,text,special){
+  llSteps.push({list:[...list],highlight:highlight||[],text,special:special||{}});
+}
+
+function llGenInsertBegin(){
+  let d=[...llData]; llSteps=[];
+  const nv=7;
+  llPushStep(d,[],"insertBegin(7) — create new node, relink head.");
+  llPushStep([-1,...d],[0],`New node(7) created. nd->next = head (${d[0]}).`,{newNode:0});
+  d=[-1,...d]; d[0]=nv;
+  llPushStep([...d],[0],`head = nd. Node 7 is now the head! O(1) — no shifts.`,{newNode:0});
+  llPushStep([...d],[],"insertBegin complete! O(1) operation.");
+}
+
+function llGenRemoveBegin(){
+  let d=[...llData]; llSteps=[];
+  llPushStep(d,[0],`removeBegin() — will remove head node (${d[0]}).`);
+  llPushStep(d,[0],`tmp = head = ${d[0]}. head = head->next = ${d[1]}.`,{del:0});
+  d.shift();
+  llPushStep([...d],[],"delete tmp. Node removed! O(1) operation.");
+}
+
+function llGenDisplay(){
+  let d=[...llData]; llSteps=[];
+  llPushStep(d,[],"display() — traverse via next pointers.");
+  for(let i=0;i<d.length;i++){
+    llPushStep(d,[i],`Visit node ${d[i]}. Print "${d[i]} → ".`);
+  }
+  llPushStep(d,[],'Print "NULL". Traversal complete!');
+}
+
+function llGenSorting(){
+  let d=[...llData]; llSteps=[];
+  llPushStep(d,[],"sorting() — Insertion Sort by relinking next pointers only.");
+  let sorted=[],remaining=[...d];
+  while(remaining.length>0){
+    let curr=remaining.shift();
+    llPushStep([...sorted,...remaining],[sorted.length],`Pick curr = ${curr} from unsorted.`);
+    // find insert position in sorted
+    let pos=0;
+    while(pos<sorted.length&&sorted[pos]<curr) pos++;
+    sorted.splice(pos,0,curr);
+    llPushStep([...sorted,...remaining],Array.from({length:sorted.length},(_,i)=>i),`Insert ${curr} at position [${pos}] in sorted list. Relink next pointers.`,{sorted:sorted.length-1});
+  }
+  llPushStep([...sorted],[],"🎉 Linked list fully sorted — only next pointers were relinked!",{sorted:sorted.length-1});
+}
+
+function llRenderStep(s){
+  const stage=document.getElementById("llAnimStage"); stage.innerHTML="";
+  // Build LL visual
+  s.list.forEach((v,idx)=>{
+    let node=document.createElement("div"); node.className="ll-node";
+    let cls="ll-box ";
+    if(s.special.newNode===idx) cls+="ln-new";
+    else if(s.special.del===idx) cls+="ln-del";
+    else if(s.special.sorted!=null&&idx<=s.special.sorted) cls+="ln-srt";
+    else if(s.highlight.includes(idx)) cls+="ln-cmp";
+    else cls+="ln-def";
+    node.innerHTML=`<div class="${cls}">${v}</div><div class="ll-arrow">→</div>`;
+    stage.appendChild(node);
+  });
+  let nullEl=document.createElement("div"); nullEl.className="ll-null"; nullEl.innerText="NULL";
+  stage.appendChild(nullEl);
+
+  const ex=document.getElementById("llExplain");
+  ex.innerText=s.text;
+  if(s.text.includes("🎉"))ex.classList.add("all-done"); else ex.classList.remove("all-done");
+  document.getElementById("llProg").style.width=((llSp/Math.max(llSteps.length-1,1))*100)+"%";
+  document.getElementById("llStepLbl").innerText=`Step ${llSp}/${llSteps.length-1}`;
+}
+
+function llSetOp(op){
+  llOp=op; llPause();
+  document.querySelectorAll(".op-tab-ll").forEach(b=>b.classList.remove("active"));
+  document.getElementById("ll-tab-"+{insertBegin:"ib",removeBegin:"rb",display:"dis",sorting:"srt"}[op]).classList.add("active");
+  document.getElementById("llCodePanel").innerHTML=LL_CODES[op];
+  llReset();
+}
+function llGenSteps(){
+  if(llOp==="insertBegin") llGenInsertBegin();
+  else if(llOp==="removeBegin") llGenRemoveBegin();
+  else if(llOp==="display") llGenDisplay();
+  else llGenSorting();
+}
+function llNextStep(){if(llSp<llSteps.length){llRenderStep(llSteps[llSp]);llSp++;}else llPause();}
+function llPlay(){if(llTimer)return;if(llSp>=llSteps.length)llReset();llTimer=setInterval(()=>{if(llSp>=llSteps.length)llPause();else llNextStep();},900);}
+function llPause(){clearInterval(llTimer);llTimer=null;}
+function llReset(){llPause();llGenSteps();llSp=0;llRenderStep(llSteps[0]);}
+llGenSteps(); llRenderStep(llSteps[0]);
+</script>
+</body>
+</html>
